@@ -45,13 +45,28 @@ button:hover{filter:brightness(1.12)}
   </section>
 </main>
 <script>
-// ====== HIER DEN GEHEIMCODE ÄNDERN ======
-var CODE = "574686";
-// ========================================
-var input = document.getElementById("code"), msg = document.getElementById("msg");
-var tries = 3;
+var SALT = "ccabfe3cadb807eb7a6d63f989d91ad2";
+var ITER = 300000;
+var HASH = "33a4282902a7ca20ee0520c251337ff6be7d1f4e41febf9367a9e4efe9f24175";
+var input = document.getElementById("code"), msg = document.getElementById("msg"), go = document.getElementById("go");
+var tries = 3, busy = false;
+function hex(b) { return Array.from(new Uint8Array(b), function (x) { return x.toString(16).padStart(2, "0"); }).join(""); }
+function unhex(h) { return new Uint8Array(h.match(/../g).map(function (x) { return parseInt(x, 16); })); }
+function digest(v) {
+  return crypto.subtle.importKey("raw", new TextEncoder().encode(v), "PBKDF2", false, ["deriveBits"]).then(function (k) {
+    return crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: unhex(SALT), iterations: ITER }, k, 256);
+  }).then(hex);
+}
 function check() {
-  if (input.value.replace(/\s+/g, "") === CODE) {
+  if (busy || tries <= 0) return;
+  busy = true; go.disabled = true;
+  digest(input.value.replace(/\s+/g, "")).then(function (h) {
+    busy = false; go.disabled = false;
+    result(h === HASH);
+  });
+}
+function result(ok) {
+  if (ok) {
     document.getElementById("play").style.display = "none";
     document.getElementById("win").style.display = "block";
     confetti();
@@ -65,7 +80,7 @@ function check() {
       msg.textContent = "Leider ist der Code falsch. Ihr habt alle drei Versuche aufgebraucht. Das Weihnachtsgeheimnis bleibt ungelöst!";
       msg.style.fontSize = "1.2rem";
       input.disabled = true;
-      document.getElementById("go").disabled = true;
+      go.disabled = true;
     }
   }
 }
